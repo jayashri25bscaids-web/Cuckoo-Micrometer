@@ -27,6 +27,8 @@ const Game = (() => {
     calibrated: false,
     pressure: 0,
     pressureZone: 'safe',
+    restorationTime: 0,
+    restorationDuration: 4.5,
   };
 
   let canvas = null;
@@ -124,10 +126,42 @@ const Game = (() => {
     return state.current;
   }
 
+  function updateRestoration(dt) {
+    state.restorationTime += dt;
+    if (state.restorationTime >= state.restorationDuration) {
+      state.restorationTime = 0;
+      setState(STATES.LEVEL_COMPLETE);
+    }
+  }
+
+  function startRestoration() {
+    state.restorationTime = 0;
+    if (typeof SoundEngine !== 'undefined') {
+      SoundEngine.playVictory();
+    }
+    setState(STATES.RESTORATION);
+  }
+
+  function completeCurrentLevel() {
+    if (typeof LevelProgressManager !== 'undefined') {
+      LevelProgressManager.completeLevel(state.level, state.score);
+    }
+    if (state.level >= 5) {
+      startRestoration();
+    } else {
+      if (typeof SoundEngine !== 'undefined') {
+        SoundEngine.playDelivery();
+      }
+      setState(STATES.LEVEL_COMPLETE);
+    }
+  }
+
   function update(dt) {
     state.backdropTime += dt;
     if (state.current === STATES.PLAYING) {
       state.elapsed += dt;
+    } else if (state.current === STATES.RESTORATION) {
+      updateRestoration(dt);
     }
   }
 
@@ -346,6 +380,33 @@ const Game = (() => {
 
     if (state.current === STATES.PLAYING || state.current === STATES.PAUSED) {
       renderHUD();
+    } else if (state.current === STATES.RESTORATION) {
+      const progress = Math.min(1, state.restorationTime / state.restorationDuration);
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      ctx.fillStyle = '#fbbf24';
+      ctx.font = '700 28px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('MASTER CLOCK RESTORED!', LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 20);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '500 15px system-ui, sans-serif';
+      ctx.fillText(`Synchronizing Grand Cuckoo... ${Math.round(progress * 100)}%`, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 18);
+      ctx.restore();
+    } else if (state.current === STATES.LEVEL_COMPLETE) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+      ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      ctx.fillStyle = '#4ade80';
+      ctx.font = '700 26px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`Level ${state.level} Complete!`, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 18);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '500 14px system-ui, sans-serif';
+      ctx.fillText('Press Enter / Space for Next Level  •  M for Menu', LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 + 18);
+      ctx.restore();
     } else if (state.current !== STATES.MENU && state.current !== STATES.LEVEL_SELECT) {
       ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
       ctx.font = '600 20px system-ui, sans-serif';
@@ -482,13 +543,47 @@ const Game = (() => {
     }
 
     window.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape') return;
-      if (state.current === STATES.PLAYING) {
+      const key = e.key.toLowerCase();
+
+      if (e.key === 'Escape' || key === 'p') {
+        if (state.current === STATES.PLAYING) {
+          clickSound();
+          setState(STATES.PAUSED);
+        } else if (state.current === STATES.PAUSED) {
+          clickSound();
+          setState(STATES.PLAYING);
+        }
+        return;
+      }
+
+      if (key === 'r' && (state.current === STATES.PLAYING || state.current === STATES.PAUSED || state.current === STATES.GAME_OVER)) {
         clickSound();
-        setState(STATES.PAUSED);
-      } else if (state.current === STATES.PAUSED) {
+        restartLevel();
+        return;
+      }
+
+      if (key === 'm' && state.current !== STATES.MENU) {
         clickSound();
-        setState(STATES.PLAYING);
+        setState(STATES.MENU);
+        return;
+      }
+
+      if (e.key === 'Enter' || e.key === ' ') {
+        if (state.current === STATES.MENU) {
+          e.preventDefault();
+          clickSound();
+          setState(STATES.PLAYING);
+        } else if (state.current === STATES.LEVEL_COMPLETE) {
+          e.preventDefault();
+          clickSound();
+          const nextLevel = state.level < 5 ? state.level + 1 : 1;
+          state.level = nextLevel;
+          restartLevel();
+        } else if (state.current === STATES.GAME_OVER) {
+          e.preventDefault();
+          clickSound();
+          restartLevel();
+        }
       }
     });
 
