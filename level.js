@@ -1,0 +1,152 @@
+const LEVEL_CONFIGS = Object.freeze([
+  {
+    id: 1,
+    name: 'Escapement Awakening',
+    targetScore: 100,
+    timeLimit: 60,
+    pressureRate: 1.0,
+    gearSpeed: 1.0,
+    difficulty: 'Easy',
+  },
+  {
+    id: 2,
+    name: 'Brass Pendulum',
+    targetScore: 180,
+    timeLimit: 75,
+    pressureRate: 1.25,
+    gearSpeed: 1.2,
+    difficulty: 'Normal',
+  },
+  {
+    id: 3,
+    name: 'Chime Calibration',
+    targetScore: 260,
+    timeLimit: 90,
+    pressureRate: 1.5,
+    gearSpeed: 1.45,
+    difficulty: 'Moderate',
+  },
+  {
+    id: 4,
+    name: 'Mainspring Tension',
+    targetScore: 350,
+    timeLimit: 105,
+    pressureRate: 1.8,
+    gearSpeed: 1.7,
+    difficulty: 'Hard',
+  },
+  {
+    id: 5,
+    name: 'Grand Cuckoo Master',
+    targetScore: 500,
+    timeLimit: 120,
+    pressureRate: 2.1,
+    gearSpeed: 2.0,
+    difficulty: 'Expert',
+  },
+]);
+
+const LevelProgressManager = (() => {
+  const STORAGE_KEY = 'cuckoo_micrometer_progress';
+
+  function createDefaultProgress() {
+    return {
+      unlockedLevels: [1],
+      completedLevels: [],
+      bestScores: {},
+    };
+  }
+
+  let progress = loadProgress();
+
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          unlockedLevels: Array.isArray(parsed.unlockedLevels) && parsed.unlockedLevels.length > 0
+            ? parsed.unlockedLevels
+            : [1],
+          completedLevels: Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [],
+          bestScores: parsed.bestScores && typeof parsed.bestScores === 'object' ? parsed.bestScores : {},
+        };
+      }
+    } catch (_) {
+      // Ignore storage errors
+    }
+    return createDefaultProgress();
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+    } catch (_) {
+      // Ignore storage errors
+    }
+  }
+
+  function getLevels() {
+    return LEVEL_CONFIGS;
+  }
+
+  function getLevelConfig(levelId) {
+    return LEVEL_CONFIGS.find((lvl) => lvl.id === levelId) || LEVEL_CONFIGS[0];
+  }
+
+  function isUnlocked(levelId) {
+    return progress.unlockedLevels.includes(levelId);
+  }
+
+  function isCompleted(levelId) {
+    return progress.completedLevels.includes(levelId);
+  }
+
+  function getBestScore(levelId) {
+    return progress.bestScores[levelId] || 0;
+  }
+
+  function completeLevel(levelId, score = 0) {
+    if (!progress.completedLevels.includes(levelId)) {
+      progress.completedLevels.push(levelId);
+    }
+
+    const prevBest = progress.bestScores[levelId] || 0;
+    if (score > prevBest) {
+      progress.bestScores[levelId] = score;
+    }
+
+    const nextLevelId = levelId + 1;
+    if (nextLevelId <= LEVEL_CONFIGS.length && !progress.unlockedLevels.includes(nextLevelId)) {
+      progress.unlockedLevels.push(nextLevelId);
+    }
+
+    saveProgress();
+    return getProgress();
+  }
+
+  function resetProgress() {
+    progress = createDefaultProgress();
+    saveProgress();
+    return getProgress();
+  }
+
+  function getProgress() {
+    return {
+      unlockedLevels: [...progress.unlockedLevels],
+      completedLevels: [...progress.completedLevels],
+      bestScores: { ...progress.bestScores },
+    };
+  }
+
+  return {
+    getLevels,
+    getLevelConfig,
+    isUnlocked,
+    isCompleted,
+    getBestScore,
+    completeLevel,
+    resetProgress,
+    getProgress,
+  };
+})();
