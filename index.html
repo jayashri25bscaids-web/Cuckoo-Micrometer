@@ -5,17 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Cuckoo Micrometer</title>
   <link rel="stylesheet" href="style.css" />
-  <script defer src="app.js"></script>
+  <script defer src="util.js"></script>
+  <script defer src="audio.js"></script>
+  <script defer src="game.js"></script>
 </head>
 <body>
   <main class="stage-wrapper">
     <div class="canvas-container">
       <canvas id="stage" width="960" height="540" aria-label="Cuckoo Micrometer Canvas"></canvas>
       <div class="glass-overlay" id="overlay">
-        <div class="glass-panel">
+        <section class="glass-panel menu-panel" id="menu-panel" aria-label="Main Menu">
           <h1 class="overlay-title">Cuckoo Micrometer</h1>
-          <p class="overlay-subtitle">Ready</p>
-        </div>
+          <p class="overlay-subtitle">Precision Clockwork Restoration</p>
+
+          <div class="menu-actions">
+            <button type="button" class="menu-btn primary" id="btn-play">Play</button>
+            <button type="button" class="menu-btn" id="btn-levels">Level Selection</button>
+            <button type="button" class="menu-btn" id="btn-instructions">Instructions</button>
+          </div>
+
+          <div class="audio-controls">
+            <button type="button" class="menu-btn sound-btn" id="btn-sound-toggle">Sound: On</button>
+            <label class="volume-control" for="volume-slider">
+              <span>Volume</span>
+              <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="0.7" />
+            </label>
+          </div>
+        </section>
       </div>
     </div>
   </main>

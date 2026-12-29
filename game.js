@@ -19,6 +19,7 @@ const Game = (() => {
     previous: null,
     level: 1,
     elapsed: 0,
+    backdropTime: 0,
     score: 0,
   };
 
@@ -26,6 +27,7 @@ const Game = (() => {
   let ctx = null;
   let rafId = null;
   let lastTimestamp = 0;
+  let menuPanel = null;
 
   function resizeCanvas() {
     if (!canvas || !ctx) return;
@@ -35,11 +37,17 @@ const Game = (() => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
+  function syncMenuVisibility() {
+    if (!menuPanel) return;
+    menuPanel.classList.toggle('hidden', state.current !== STATES.MENU);
+  }
+
   function setState(nextState) {
     if (!Object.values(STATES).includes(nextState)) return;
     if (state.current === nextState) return;
     state.previous = state.current;
     state.current = nextState;
+    syncMenuVisibility();
   }
 
   function getState() {
@@ -47,9 +55,150 @@ const Game = (() => {
   }
 
   function update(dt) {
+    state.backdropTime += dt;
     if (state.current === STATES.PLAYING) {
       state.elapsed += dt;
     }
+  }
+
+  function drawGear(cx, cy, radius, teeth, angle, fillStyle, strokeStyle) {
+    const toothDepth = radius * 0.16;
+    const innerR = radius - toothDepth;
+    const step = (Math.PI * 2) / teeth;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+
+    ctx.beginPath();
+    for (let i = 0; i < teeth; i++) {
+      const a0 = i * step;
+      const a1 = a0 + step * 0.22;
+      const a2 = a0 + step * 0.45;
+      const a3 = a0 + step * 0.67;
+
+      ctx.lineTo(Math.cos(a0) * innerR, Math.sin(a0) * innerR);
+      ctx.lineTo(Math.cos(a1) * radius, Math.sin(a1) * radius);
+      ctx.lineTo(Math.cos(a2) * radius, Math.sin(a2) * radius);
+      ctx.lineTo(Math.cos(a3) * innerR, Math.sin(a3) * innerR);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fillStyle;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = strokeStyle;
+    ctx.stroke();
+
+    // Inner hub
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.32, 0, Math.PI * 2);
+    ctx.fillStyle = '#0b1120';
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawPendulum(pivotX, pivotY, length, time) {
+    const swingAngle = Math.sin(time * 2.2) * 0.32;
+    const bobX = pivotX + Math.sin(swingAngle) * length;
+    const bobY = pivotY + Math.cos(swingAngle) * length;
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(pivotX, pivotY);
+    ctx.lineTo(bobX, bobY);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(bobX, bobY, 24, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.25)';
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.8)';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawClockFace(cx, cy, radius, time) {
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Outer dial
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(245, 158, 11, 0.55)';
+    ctx.stroke();
+
+    // Hour ticks
+    for (let i = 0; i < 12; i++) {
+      const a = (i * Math.PI) / 6;
+      const r1 = radius * 0.82;
+      const r2 = radius * 0.92;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+      ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+      ctx.lineWidth = i % 3 === 0 ? 3 : 1.5;
+      ctx.strokeStyle = 'rgba(248, 250, 252, 0.65)';
+      ctx.stroke();
+    }
+
+    // Animated hands
+    const secondAngle = time * 1.5 - Math.PI / 2;
+    const minuteAngle = time * 0.12 - Math.PI / 2;
+    const hourAngle = time * 0.02 - Math.PI / 2;
+
+    // Hour hand
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(hourAngle) * radius * 0.5, Math.sin(hourAngle) * radius * 0.5);
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#f8fafc';
+    ctx.stroke();
+
+    // Minute hand
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(minuteAngle) * radius * 0.72, Math.sin(minuteAngle) * radius * 0.72);
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.stroke();
+
+    // Second hand
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(secondAngle) * radius * 0.8, Math.sin(secondAngle) * radius * 0.8);
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#f59e0b';
+    ctx.stroke();
+
+    // Center pin
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#f59e0b';
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function renderBackdrop() {
+    const t = state.backdropTime;
+    // Rotating interlocking gears
+    drawGear(170, 150, 82, 14, t * 0.35, 'rgba(30, 41, 59, 0.85)', 'rgba(148, 163, 184, 0.35)');
+    drawGear(285, 235, 58, 10, -t * 0.49 + 0.2, 'rgba(30, 41, 59, 0.85)', 'rgba(245, 158, 11, 0.35)');
+    drawGear(790, 390, 95, 16, -t * 0.28, 'rgba(30, 41, 59, 0.85)', 'rgba(148, 163, 184, 0.3)');
+    drawGear(675, 310, 52, 9, t * 0.5 + 0.4, 'rgba(30, 41, 59, 0.85)', 'rgba(245, 158, 11, 0.3)');
+
+    // Swinging pendulum
+    drawPendulum(LOGICAL_WIDTH / 2, 270, 200, t);
+
+    // Animated clock face
+    drawClockFace(760, 155, 88, t);
   }
 
   function render() {
@@ -61,12 +210,15 @@ const Game = (() => {
     ctx.fillStyle = '#0b1120';
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-    // State indicator
-    ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
-    ctx.font = '600 20px system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(`State: ${state.current.toUpperCase()}`, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2);
+    renderBackdrop();
+
+    if (state.current !== STATES.MENU) {
+      ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
+      ctx.font = '600 20px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`State: ${state.current.toUpperCase()}`, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2);
+    }
   }
 
   function loop(timestamp) {
@@ -84,6 +236,69 @@ const Game = (() => {
     rafId = requestAnimationFrame(loop);
   }
 
+  function bindMenuControls() {
+    menuPanel = document.getElementById('menu-panel');
+    const playBtn = document.getElementById('btn-play');
+    const levelsBtn = document.getElementById('btn-levels');
+    const instructionsBtn = document.getElementById('btn-instructions');
+    const soundToggleBtn = document.getElementById('btn-sound-toggle');
+    const volumeSlider = document.getElementById('volume-slider');
+
+    const updateSoundUI = () => {
+      if (typeof SoundEngine === 'undefined') return;
+      if (soundToggleBtn) {
+        soundToggleBtn.textContent = SoundEngine.isMuted() ? 'Sound: Off' : 'Sound: On';
+      }
+      if (volumeSlider) {
+        volumeSlider.value = String(SoundEngine.getVolume());
+      }
+    };
+
+    const clickSound = () => {
+      if (typeof SoundEngine !== 'undefined') {
+        SoundEngine.playClick();
+      }
+    };
+
+    if (playBtn) {
+      playBtn.addEventListener('click', () => {
+        clickSound();
+        setState(STATES.PLAYING);
+      });
+    }
+
+    if (levelsBtn) {
+      levelsBtn.addEventListener('click', () => {
+        clickSound();
+        setState(STATES.LEVEL_SELECT);
+      });
+    }
+
+    if (instructionsBtn) {
+      instructionsBtn.addEventListener('click', () => {
+        clickSound();
+        setState(STATES.INSTRUCTIONS);
+      });
+    }
+
+    if (soundToggleBtn && typeof SoundEngine !== 'undefined') {
+      soundToggleBtn.addEventListener('click', () => {
+        SoundEngine.toggleMute();
+        clickSound();
+        updateSoundUI();
+      });
+    }
+
+    if (volumeSlider && typeof SoundEngine !== 'undefined') {
+      volumeSlider.addEventListener('input', (e) => {
+        SoundEngine.setVolume(parseFloat(e.target.value));
+      });
+    }
+
+    updateSoundUI();
+    syncMenuVisibility();
+  }
+
   function init(canvasId = 'stage') {
     canvas = document.getElementById(canvasId);
     if (!canvas) return false;
@@ -91,6 +306,7 @@ const Game = (() => {
     ctx = canvas.getContext('2d');
     if (!ctx) return false;
 
+    bindMenuControls();
     resizeCanvas();
     window.addEventListener('resize', resizeCanvas);
 
