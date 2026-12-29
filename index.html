@@ -32,6 +32,51 @@
             </label>
           </div>
         </section>
+
+        <section class="glass-panel menu-panel hidden" id="instructions-panel" aria-label="Instructions">
+          <h2 class="overlay-title">Instructions</h2>
+          <ul class="instructions-list">
+            <li>Calibrate the cuckoo micrometer before pressure builds.</li>
+            <li>Align clockwork gears and keep the pendulum steady.</li>
+            <li>Press <strong>Esc</strong> at any time to pause.</li>
+          </ul>
+          <div class="menu-actions">
+            <button type="button" class="menu-btn primary" id="btn-instructions-back">Back to Menu</button>
+          </div>
+        </section>
+
+        <section class="glass-panel menu-panel hidden" id="pause-panel" aria-label="Paused">
+          <h2 class="overlay-title">Paused</h2>
+          <p class="overlay-subtitle">Clockwork Halted</p>
+          <div class="menu-actions">
+            <button type="button" class="menu-btn primary" id="btn-pause-resume">Resume</button>
+            <button type="button" class="menu-btn" id="btn-pause-restart">Restart Level</button>
+            <button type="button" class="menu-btn" id="btn-pause-menu">Main Menu</button>
+          </div>
+        </section>
+
+        <section class="glass-panel menu-panel hidden" id="gameover-panel" aria-label="Game Over">
+          <h2 class="overlay-title">Game Over</h2>
+          <p class="overlay-subtitle" id="gameover-reason">Pressure limit exceeded</p>
+          <div class="stats-grid">
+            <div class="stat-item">
+              <span class="stat-label">Score</span>
+              <span class="stat-value" id="gameover-score">0</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Round</span>
+              <span class="stat-value" id="gameover-level">1</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">Time</span>
+              <span class="stat-value" id="gameover-time">00:00</span>
+            </div>
+          </div>
+          <div class="menu-actions">
+            <button type="button" class="menu-btn primary" id="btn-gameover-retry">Retry Level</button>
+            <button type="button" class="menu-btn" id="btn-gameover-menu">Main Menu</button>
+          </div>
+        </section>
       </div>
     </div>
   </main>

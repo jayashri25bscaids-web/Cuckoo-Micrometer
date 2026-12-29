@@ -28,6 +28,12 @@ const Game = (() => {
   let rafId = null;
   let lastTimestamp = 0;
   let menuPanel = null;
+  let instructionsPanel = null;
+  let pausePanel = null;
+  let gameoverPanel = null;
+  let gameoverScoreEl = null;
+  let gameoverLevelEl = null;
+  let gameoverTimeEl = null;
 
   function resizeCanvas() {
     if (!canvas || !ctx) return;
@@ -38,8 +44,25 @@ const Game = (() => {
   }
 
   function syncMenuVisibility() {
-    if (!menuPanel) return;
-    menuPanel.classList.toggle('hidden', state.current !== STATES.MENU);
+    if (menuPanel) menuPanel.classList.toggle('hidden', state.current !== STATES.MENU);
+    if (instructionsPanel) instructionsPanel.classList.toggle('hidden', state.current !== STATES.INSTRUCTIONS);
+    if (pausePanel) pausePanel.classList.toggle('hidden', state.current !== STATES.PAUSED);
+    if (gameoverPanel) gameoverPanel.classList.toggle('hidden', state.current !== STATES.GAME_OVER);
+  }
+
+  function updateGameOverStats() {
+    if (gameoverScoreEl) gameoverScoreEl.textContent = String(state.score);
+    if (gameoverLevelEl) gameoverLevelEl.textContent = String(state.level);
+    if (gameoverTimeEl) {
+      gameoverTimeEl.textContent =
+        typeof GameUtils !== 'undefined' ? GameUtils.formatTime(state.elapsed) : `${Math.floor(state.elapsed)}s`;
+    }
+  }
+
+  function restartLevel() {
+    state.elapsed = 0;
+    state.score = 0;
+    setState(STATES.PLAYING);
   }
 
   function setState(nextState) {
@@ -47,6 +70,9 @@ const Game = (() => {
     if (state.current === nextState) return;
     state.previous = state.current;
     state.current = nextState;
+    if (nextState === STATES.GAME_OVER) {
+      updateGameOverStats();
+    }
     syncMenuVisibility();
   }
 
@@ -238,9 +264,22 @@ const Game = (() => {
 
   function bindMenuControls() {
     menuPanel = document.getElementById('menu-panel');
+    instructionsPanel = document.getElementById('instructions-panel');
+    pausePanel = document.getElementById('pause-panel');
+    gameoverPanel = document.getElementById('gameover-panel');
+    gameoverScoreEl = document.getElementById('gameover-score');
+    gameoverLevelEl = document.getElementById('gameover-level');
+    gameoverTimeEl = document.getElementById('gameover-time');
+
     const playBtn = document.getElementById('btn-play');
     const levelsBtn = document.getElementById('btn-levels');
     const instructionsBtn = document.getElementById('btn-instructions');
+    const instructionsBackBtn = document.getElementById('btn-instructions-back');
+    const pauseResumeBtn = document.getElementById('btn-pause-resume');
+    const pauseRestartBtn = document.getElementById('btn-pause-restart');
+    const pauseMenuBtn = document.getElementById('btn-pause-menu');
+    const gameoverRetryBtn = document.getElementById('btn-gameover-retry');
+    const gameoverMenuBtn = document.getElementById('btn-gameover-menu');
     const soundToggleBtn = document.getElementById('btn-sound-toggle');
     const volumeSlider = document.getElementById('volume-slider');
 
@@ -280,6 +319,59 @@ const Game = (() => {
         setState(STATES.INSTRUCTIONS);
       });
     }
+
+    if (instructionsBackBtn) {
+      instructionsBackBtn.addEventListener('click', () => {
+        clickSound();
+        setState(STATES.MENU);
+      });
+    }
+
+    if (pauseResumeBtn) {
+      pauseResumeBtn.addEventListener('click', () => {
+        clickSound();
+        setState(STATES.PLAYING);
+      });
+    }
+
+    if (pauseRestartBtn) {
+      pauseRestartBtn.addEventListener('click', () => {
+        clickSound();
+        restartLevel();
+      });
+    }
+
+    if (pauseMenuBtn) {
+      pauseMenuBtn.addEventListener('click', () => {
+        clickSound();
+        setState(STATES.MENU);
+      });
+    }
+
+    if (gameoverRetryBtn) {
+      gameoverRetryBtn.addEventListener('click', () => {
+        clickSound();
+        restartLevel();
+      });
+    }
+
+    if (gameoverMenuBtn) {
+      gameoverMenuBtn.addEventListener('click', () => {
+        clickSound();
+        setState(STATES.MENU);
+      });
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (state.current === STATES.PLAYING) {
+        clickSound();
+        setState(STATES.PAUSED);
+      } else if (state.current === STATES.PAUSED) {
+        clickSound();
+        setState(STATES.PLAYING);
+      }
+    });
 
     if (soundToggleBtn && typeof SoundEngine !== 'undefined') {
       soundToggleBtn.addEventListener('click', () => {
