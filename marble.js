@@ -108,6 +108,7 @@ const MarbleManager = (() => {
         gears = [],
         goalCups = [],
         onDeliver = null,
+        onMisalignedLanding = null,
       } = world;
 
       marbles.forEach((m) => {
@@ -127,7 +128,11 @@ const MarbleManager = (() => {
 
         // Platform & bridge collisions
         platforms.forEach((rect) => resolveRectCollision(m, rect, 0.3));
-        bridges.forEach((rect) => resolveRectCollision(m, rect, 0.25));
+        bridges.forEach((rect) => {
+          if (resolveRectCollision(m, rect, 0.25) && rect.aligned === false && typeof onMisalignedLanding === 'function') {
+            onMisalignedLanding(m, rect);
+          }
+        });
 
         // Pendulum collisions
         pendulums.forEach((p) => {

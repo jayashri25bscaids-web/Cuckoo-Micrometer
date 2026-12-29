@@ -37,6 +37,12 @@ const PressureGauge = (() => {
       return state.pressure;
     }
 
+    function addPressure(amount = 3) {
+      if (state.redlined) return state.pressure;
+      state.pressure = Math.min(MAX_PRESSURE, state.pressure + amount);
+      return state.pressure;
+    }
+
     function reset() {
       state.pressure = 0;
       state.isVenting = false;
@@ -138,6 +144,7 @@ const PressureGauge = (() => {
       getZone,
       setVenting,
       applyDeliveryRelief,
+      addPressure,
       reset,
       hitTest,
       update,
