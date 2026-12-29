@@ -21,6 +21,12 @@ const Game = (() => {
     elapsed: 0,
     backdropTime: 0,
     score: 0,
+    deliveries: 0,
+    deliveriesRequired: 3,
+    timeLimit: 90,
+    calibrated: false,
+    pressure: 0,
+    pressureZone: 'safe',
   };
 
   let canvas = null;
@@ -28,6 +34,8 @@ const Game = (() => {
   let rafId = null;
   let lastTimestamp = 0;
   let menuPanel = null;
+  let levelSelectPanel = null;
+  let levelGridEl = null;
   let instructionsPanel = null;
   let pausePanel = null;
   let gameoverPanel = null;
@@ -45,9 +53,45 @@ const Game = (() => {
 
   function syncMenuVisibility() {
     if (menuPanel) menuPanel.classList.toggle('hidden', state.current !== STATES.MENU);
+    if (levelSelectPanel) levelSelectPanel.classList.toggle('hidden', state.current !== STATES.LEVEL_SELECT);
     if (instructionsPanel) instructionsPanel.classList.toggle('hidden', state.current !== STATES.INSTRUCTIONS);
     if (pausePanel) pausePanel.classList.toggle('hidden', state.current !== STATES.PAUSED);
     if (gameoverPanel) gameoverPanel.classList.toggle('hidden', state.current !== STATES.GAME_OVER);
+  }
+
+  function renderLevelGrid() {
+    if (!levelGridEl || typeof LevelProgressManager === 'undefined') return;
+    const levels = LevelProgressManager.getLevels();
+    levelGridEl.innerHTML = '';
+
+    levels.forEach((lvl) => {
+      const unlocked = LevelProgressManager.isUnlocked(lvl.id);
+      const completed = LevelProgressManager.isCompleted(lvl.id);
+      const best = LevelProgressManager.getBestScore(lvl.id);
+
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `level-card${completed ? ' completed' : ''}`;
+      card.disabled = !unlocked;
+
+      const statusText = !unlocked ? 'Locked' : completed ? `Done • Best: ${best}` : `Unlocked • Best: ${best}`;
+      card.innerHTML = `
+        <span class="level-card-title">${lvl.id}. ${lvl.name}</span>
+        <span class="level-card-meta">${lvl.difficulty} • ${statusText}</span>
+      `;
+
+      if (unlocked) {
+        card.addEventListener('click', () => {
+          if (typeof SoundEngine !== 'undefined') SoundEngine.playClick();
+          state.level = lvl.id;
+          state.deliveriesRequired = lvl.deliveriesRequired ?? 3;
+          state.timeLimit = lvl.timeLimit ?? 90;
+          restartLevel();
+        });
+      }
+
+      levelGridEl.appendChild(card);
+    });
   }
 
   function updateGameOverStats() {
@@ -227,6 +271,68 @@ const Game = (() => {
     drawClockFace(760, 155, 88, t);
   }
 
+  function renderHUD() {
+    ctx.save();
+
+    // Top HUD bar
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
+    ctx.fillRect(16, 12, LOGICAL_WIDTH - 32, 38);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(16, 12, LOGICAL_WIDTH - 32, 38);
+
+    // Progress pips
+    const pipStartX = 32;
+    const pipY = 31;
+    for (let i = 0; i < state.deliveriesRequired; i++) {
+      ctx.beginPath();
+      ctx.arc(pipStartX + i * 18, pipY, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = i < state.deliveries ? '#10b981' : 'rgba(148, 163, 184, 0.3)';
+      ctx.fill();
+    }
+
+    // Score
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '600 13px system-ui, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`Score: ${state.score}`, 160, 31);
+
+    // Timer
+    const remaining = Math.max(0, state.timeLimit - state.elapsed);
+    const timeText = typeof GameUtils !== 'undefined' ? GameUtils.formatTime(remaining) : `${Math.ceil(remaining)}s`;
+    ctx.textAlign = 'center';
+    ctx.fillText(`Time: ${timeText}`, LOGICAL_WIDTH / 2, 31);
+
+    // Calibration status
+    ctx.fillStyle = state.calibrated ? '#4ade80' : '#fbbf24';
+    ctx.textAlign = 'right';
+    ctx.fillText(state.calibrated ? 'Calibrated' : 'Adjusting', LOGICAL_WIDTH - 170, 31);
+
+    // Pressure zone
+    const zoneColor = state.pressureZone === 'critical'
+      ? '#ef4444'
+      : state.pressureZone === 'warning'
+        ? '#f59e0b'
+        : '#22c55e';
+    ctx.fillStyle = zoneColor;
+    ctx.fillText(`Pressure: ${state.pressureZone.toUpperCase()} (${Math.round(state.pressure)}%)`, LOGICAL_WIDTH - 28, 31);
+
+    // Contextual hint bar
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+    ctx.fillRect(16, LOGICAL_HEIGHT - 34, LOGICAL_WIDTH - 32, 24);
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.72)';
+    ctx.font = '500 11.5px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(
+      'Drag Dial / Scroll / Arrows: Adjust  •  Shift: Fine Step  •  Tab: Cycle Station  •  Hold V: Vent Pressure  •  Esc: Pause',
+      LOGICAL_WIDTH / 2,
+      LOGICAL_HEIGHT - 22
+    );
+
+    ctx.restore();
+  }
+
   function render() {
     if (!ctx) return;
 
@@ -238,7 +344,9 @@ const Game = (() => {
 
     renderBackdrop();
 
-    if (state.current !== STATES.MENU) {
+    if (state.current === STATES.PLAYING || state.current === STATES.PAUSED) {
+      renderHUD();
+    } else if (state.current !== STATES.MENU && state.current !== STATES.LEVEL_SELECT) {
       ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
       ctx.font = '600 20px system-ui, sans-serif';
       ctx.textAlign = 'center';
@@ -264,6 +372,8 @@ const Game = (() => {
 
   function bindMenuControls() {
     menuPanel = document.getElementById('menu-panel');
+    levelSelectPanel = document.getElementById('level-select-panel');
+    levelGridEl = document.getElementById('level-grid');
     instructionsPanel = document.getElementById('instructions-panel');
     pausePanel = document.getElementById('pause-panel');
     gameoverPanel = document.getElementById('gameover-panel');
@@ -273,6 +383,7 @@ const Game = (() => {
 
     const playBtn = document.getElementById('btn-play');
     const levelsBtn = document.getElementById('btn-levels');
+    const levelsBackBtn = document.getElementById('btn-levels-back');
     const instructionsBtn = document.getElementById('btn-instructions');
     const instructionsBackBtn = document.getElementById('btn-instructions-back');
     const pauseResumeBtn = document.getElementById('btn-pause-resume');
@@ -309,7 +420,15 @@ const Game = (() => {
     if (levelsBtn) {
       levelsBtn.addEventListener('click', () => {
         clickSound();
+        renderLevelGrid();
         setState(STATES.LEVEL_SELECT);
+      });
+    }
+
+    if (levelsBackBtn) {
+      levelsBackBtn.addEventListener('click', () => {
+        clickSound();
+        setState(STATES.MENU);
       });
     }
 

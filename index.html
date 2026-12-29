@@ -7,6 +7,15 @@
   <link rel="stylesheet" href="style.css" />
   <script defer src="util.js"></script>
   <script defer src="audio.js"></script>
+  <script defer src="level.js"></script>
+  <script defer src="input.js"></script>
+  <script defer src="micrometer.js"></script>
+  <script defer src="bridge.js"></script>
+  <script defer src="pendulum.js"></script>
+  <script defer src="cuckooWeight.js"></script>
+  <script defer src="marble.js"></script>
+  <script defer src="pressure.js"></script>
+  <script defer src="environment.js"></script>
   <script defer src="game.js"></script>
 </head>
 <body>
@@ -30,6 +39,14 @@
               <span>Volume</span>
               <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="0.7" />
             </label>
+          </div>
+        </section>
+
+        <section class="glass-panel menu-panel level-select-panel hidden" id="level-select-panel" aria-label="Level Selection">
+          <h2 class="overlay-title">Select Level</h2>
+          <div class="level-grid" id="level-grid"></div>
+          <div class="menu-actions">
+            <button type="button" class="menu-btn primary" id="btn-levels-back">Back to Menu</button>
           </div>
         </section>
 
